@@ -8,9 +8,9 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
+import type {ScrollViewInstance, TextInputInstance} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {Controller, useForm} from 'react-hook-form';
@@ -32,8 +32,8 @@ export default function LoginScreen({
   const {error, status} = useAppSelector(s => s.auth);
   const isSubmitting = status === 'submitting';
 
-  const scrollRef = useRef<ScrollView>(null);
-  const passwordRef = useRef<TextInput>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
   const fieldPositions = useRef<Record<string, number>>({});
   const cardOffsetY = useRef<number>(0);
 

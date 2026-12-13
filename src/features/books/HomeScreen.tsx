@@ -1,3 +1,311 @@
-import React, {useCallback, useEffect, useState} from 'react'; import {FlatList, Pressable, StyleSheet, Text, View} from 'react-native'; import {BottomTabScreenProps} from '@react-navigation/bottom-tabs'; import {MainTabParamList} from '../../navigation/RootNavigator'; import {BookCard} from '../../components/BookCard'; import {EmptyState, ErrorState, LoadingState} from '../../components/States'; import {BookSummary} from '../../types'; import {searchBooks} from '../../services/api'; import {useAppDispatch, useAppSelector} from '../../store/hooks'; import {hydrateFavourites, toggle} from '../favourites/favouritesSlice'; import {colors, spacing} from '../../theme';
-export default function HomeScreen({navigation}: BottomTabScreenProps<MainTabParamList, 'Home'>) {const dispatch = useAppDispatch(); const favourites = useAppSelector(s => s.favourites.items); const user = useAppSelector(s => s.auth.user); const [books, setBooks] = useState<BookSummary[]>([]); const [state, setState] = useState<'loading'|'ready'|'error'>('loading'); const load = useCallback(async () => {setState('loading'); try {setBooks(await searchBooks('classic literature')); setState('ready');} catch {setState('error');}}, []); useEffect(() => {void load(); void dispatch(hydrateFavourites());}, [dispatch, load]); if (state === 'loading') return <LoadingState/>; if (state === 'error') return <ErrorState message="We couldn't load today's books." retry={load}/>; return <FlatList data={books} keyExtractor={item => item.id} contentContainerStyle={styles.list} renderItem={({item}) => <BookCard book={item} favourite={favourites.some(f => f.id === item.id)} onPress={() => navigation.navigate('Details', {bookId: item.id})} onToggle={() => dispatch(toggle(item))}/>} ListHeaderComponent={<View><Text style={styles.greeting}>Good reading{user?.firstName ? `, ${user.firstName}` : ''}.</Text><Text style={styles.heading}>A considered shelf of stories.</Text><Pressable onPress={() => navigation.navigate('Search')} style={styles.search}><Text style={styles.searchText}>Search books or authors</Text></Pressable><Text style={styles.section}>Featured today</Text></View>} ListEmptyComponent={<EmptyState message="No books are available right now."/>}/>}
-const styles = StyleSheet.create({list: {padding: spacing.md, backgroundColor: colors.background, flexGrow: 1}, greeting: {color: colors.muted, fontSize: 14, marginTop: spacing.sm}, heading: {fontSize: 28, fontWeight: '800', color: colors.text, marginTop: spacing.sm, marginBottom: spacing.lg}, search: {backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 12, padding: spacing.md, marginBottom: spacing.lg}, searchText: {color: colors.muted}, section: {fontSize: 18, fontWeight: '700', color: colors.text, marginBottom: spacing.md}});
+import React, {useEffect, useState} from 'react';
+import {
+  FlatList,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import Feather from 'react-native-vector-icons/Feather';
+import {MainTabScreenProps} from '../../navigation/RootNavigator';
+import {BookCard} from '../../components/BookCard';
+import {LeafLinkLogo} from '../../components/LeafLinkLogo';
+import {
+  BookListSkeleton,
+  EmptyState,
+  ErrorState,
+} from '../../components/States';
+import {
+  extractApiErrorMessage,
+  useSearchBooksQuery,
+} from './booksApi';
+import {useAppDispatch, useAppSelector} from '../../store/hooks';
+import {hydrateFavourites, toggle} from '../favourites/favouritesSlice';
+import {radius, spacing, useAppTheme} from '../../theme';
+
+const CURATED_SHELVES = [
+  {label: 'Classic Literature', query: 'classic literature'},
+  {label: 'Science Fiction', query: 'science fiction'},
+  {label: 'Philosophy', query: 'philosophy'},
+  {label: 'Mystery', query: 'mystery detective'},
+  {label: 'Fantasy', query: 'epic fantasy'},
+] as const;
+
+export default function HomeScreen({navigation}: MainTabScreenProps<'Home'>) {
+  const {colors} = useAppTheme();
+  const dispatch = useAppDispatch();
+  const favourites = useAppSelector(s => s.favourites.items);
+  const hydrated = useAppSelector(s => s.favourites.hydrated);
+  const user = useAppSelector(s => s.auth.user);
+
+  const [selectedShelf, setSelectedShelf] = useState<string>(
+    CURATED_SHELVES[0].query,
+  );
+
+  const {
+    data: books = [],
+    isLoading,
+    isFetching,
+    isError,
+    error,
+    refetch,
+  } = useSearchBooksQuery(selectedShelf);
+
+  useEffect(() => {
+    if (!hydrated) {
+      dispatch(hydrateFavourites());
+    }
+  }, [dispatch, hydrated]);
+
+  const initials = user?.firstName
+    ? `${user.firstName[0]}${user.lastName?.[0] || ''}`.toUpperCase()
+    : 'LL';
+
+  const headerComponent = (
+    <View style={styles.headerWrap}>
+      <View style={styles.brandBar}>
+        <LeafLinkLogo size="sm" showTagline={false} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Open profile"
+          onPress={() => navigation.navigate('Profile')}
+          style={[
+            styles.avatarButton,
+            {
+              backgroundColor: colors.accentSoft,
+              borderColor: colors.border,
+            },
+          ]}>
+          <Text style={[styles.avatarText, {color: colors.accent}]}>
+            {initials}
+          </Text>
+        </Pressable>
+      </View>
+
+      <Text style={[styles.greeting, {color: colors.muted}]}>
+        Good reading{user?.firstName ? `, ${user.firstName}` : ''} • Discover •
+        Save • Share
+      </Text>
+      <Text style={[styles.heading, {color: colors.text}]}>
+        Curated stories ready to explore.
+      </Text>
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Search books or authors"
+        onPress={() => navigation.navigate('Search')}
+        style={[
+          styles.searchBar,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.border,
+          },
+        ]}>
+        <Feather name="search" size={18} color={colors.accent} />
+        <Text style={[styles.searchPlaceholder, {color: colors.muted}]}>
+          Search books, authors, or subjects…
+        </Text>
+        <Feather name="arrow-up-right" size={16} color={colors.muted} />
+      </Pressable>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.shelfRow}>
+        {CURATED_SHELVES.map(shelf => {
+          const active = shelf.query === selectedShelf;
+          return (
+            <Pressable
+              key={shelf.query}
+              accessibilityRole="button"
+              accessibilityLabel={`Filter by ${shelf.label}`}
+              accessibilityState={{selected: active}}
+              onPress={() => setSelectedShelf(shelf.query)}
+              style={[
+                styles.shelfChip,
+                {
+                  backgroundColor: active ? colors.accent : colors.surface,
+                  borderColor: active ? colors.accent : colors.border,
+                },
+              ]}>
+              <Text
+                style={[
+                  styles.shelfChipText,
+                  {color: active ? colors.accentText : colors.textSecondary},
+                ]}>
+                {shelf.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      <View style={styles.sectionHeader}>
+        <Text style={[styles.sectionTitle, {color: colors.text}]}>
+          Featured Shelf
+        </Text>
+        <Text style={[styles.sectionMeta, {color: colors.muted}]}>
+          Open Library
+        </Text>
+      </View>
+    </View>
+  );
+
+  if (isError && books.length === 0) {
+    return (
+      <SafeAreaView
+        edges={['top']}
+        style={[styles.page, {backgroundColor: colors.background}]}>
+        <View style={styles.paddedHeader}>{headerComponent}</View>
+        <ErrorState
+          message={extractApiErrorMessage(
+            error,
+            "We couldn't load today's featured books.",
+          )}
+          retry={refetch}
+        />
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView
+      edges={['top']}
+      style={[styles.page, {backgroundColor: colors.background}]}>
+      <FlatList
+        data={isLoading ? [] : books}
+        keyExtractor={item => item.id}
+        contentContainerStyle={styles.list}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isFetching && !isLoading}
+            onRefresh={() => {
+              refetch();
+            }}
+            tintColor={colors.accent}
+            colors={[colors.accent]}
+          />
+        }
+        ListHeaderComponent={headerComponent}
+        renderItem={({item}) => (
+          <BookCard
+            book={item}
+            favourite={favourites.some(f => f.id === item.id)}
+            onPress={() => navigation.navigate('Details', {bookId: item.id})}
+            onToggle={() => dispatch(toggle(item))}
+          />
+        )}
+        ListEmptyComponent={
+          isLoading || isFetching ? (
+            <BookListSkeleton count={4} />
+          ) : (
+            <EmptyState
+              title="No books on this shelf"
+              message="Try refreshing or selecting another literary shelf above."
+              actionLabel="Reload shelf"
+              onAction={refetch}
+            />
+          )
+        }
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: {
+    flex: 1,
+  },
+  paddedHeader: {
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+  },
+  list: {
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xl,
+    flexGrow: 1,
+  },
+  headerWrap: {
+    marginBottom: spacing.xs,
+  },
+  brandBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.md,
+  },
+  avatarButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  greeting: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  heading: {
+    fontSize: 25,
+    fontWeight: '800',
+    lineHeight: 31,
+    letterSpacing: -0.4,
+    marginTop: 4,
+    marginBottom: spacing.md,
+  },
+  searchBar: {
+    minHeight: 50,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    paddingHorizontal: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.md,
+    gap: spacing.sm,
+  },
+  searchPlaceholder: {
+    flex: 1,
+    fontSize: 14,
+  },
+  shelfRow: {
+    paddingBottom: spacing.md,
+    gap: spacing.sm,
+  },
+  shelfChip: {
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: spacing.sm,
+  },
+  shelfChipText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    marginBottom: spacing.sm + 2,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  sectionMeta: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+});
