@@ -54,8 +54,14 @@ function AppContent() {
     if (isAuthenticated && pendingBookId.current && navigationRef.isReady()) {
       const bookId = pendingBookId.current;
       pendingBookId.current = null;
-      navigationRef.navigate('Details', {bookId});
+      const frame = requestAnimationFrame(() => {
+        if (navigationRef.isReady()) {
+          navigationRef.navigate('Details', {bookId});
+        }
+      });
+      return () => cancelAnimationFrame(frame);
     }
+    return undefined;
   }, [isAuthenticated]);
 
   if (status === 'booting' || !prefsHydrated) {

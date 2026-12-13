@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {
   Alert,
   Image,
@@ -35,6 +35,10 @@ export default function DetailsScreen({
   const {colors} = useAppTheme();
   const {bookId} = route.params;
   const [coverFailed, setCoverFailed] = useState(false);
+
+  useEffect(() => {
+    setCoverFailed(false);
+  }, [bookId]);
 
   const dispatch = useAppDispatch();
   const favourite = useAppSelector(s =>
