@@ -42,19 +42,13 @@ export const restoreSession = createAsyncThunk(
       return {token: null, user: null};
     }
 
-    const sessionCheck = await fetchAuthenticatedUser(token);
-    if (sessionCheck.status === 'expired') {
-      await clearToken();
-      await clearCachedUserProfile();
-      return {token: null, user: null, expired: true};
+    const freshUser = await fetchAuthenticatedUser(token);
+    if (freshUser) {
+      await saveCachedUserProfile(freshUser);
+      return {token, user: freshUser};
     }
 
-    if (sessionCheck.status === 'valid') {
-      await saveCachedUserProfile(sessionCheck.user);
-      return {token, user: sessionCheck.user};
-    }
-
-    // Network is offline: fall back to cached non-sensitive display profile.
+    // Fall back to cached non-sensitive display profile if available.
     const cachedUser = await getCachedUserProfile();
     return {token, user: cachedUser};
   },
