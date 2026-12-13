@@ -1,6 +1,95 @@
-import {BookDetails, BookSummary, User} from '../types'; const OPEN_LIBRARY = 'https://openlibrary.org'; export function coverUrl(id?: number) {return id ? `https://covers.openlibrary.org/b/id/${id}-L.jpg` : undefined;}
-function normalize(doc: any): BookSummary {return {id: String(doc.key || '').replace('/works/', ''), title: doc.title || 'Untitled book', authors: doc.author_name || ['Unknown author'], year: doc.first_publish_year, firstPublishYear: doc.first_publish_year, coverId: doc.cover_i, editionCount: doc.edition_count};}
-export async function searchBooks(query: string): Promise<BookSummary[]> {const response = await fetch(`${OPEN_LIBRARY}/search.json?q=${encodeURIComponent(query)}&limit=20`); if (!response.ok) throw new Error('Unable to load books right now.'); const json = await response.json(); return (json.docs || []).filter((doc: any) => doc.key).map(normalize);}
-export async function getBookDetails(id: string): Promise<BookDetails> {if (!/^OL\d+W$/i.test(id)) throw new Error('This book link is not valid.'); const response = await fetch(`${OPEN_LIBRARY}/works/${encodeURIComponent(id)}.json`); if (!response.ok) throw new Error('Book details could not be found.'); const data = await response.json(); const description = typeof data.description === 'string' ? data.description : data.description?.value; return {id, title: data.title || 'Untitled book', authors: (data.authors || []).map((a: any) => a.author?.key?.split('/').pop() || 'Unknown author'), year: data.first_publish_date ? Number(String(data.first_publish_date).slice(0, 4)) : undefined, coverId: data.covers?.[0], description, subjects: data.subjects?.slice(0, 10) || [], isbn: data.isbn_13?.[0] || data.isbn_10?.[0], pages: data.number_of_pages};}
-export async function login(username: string, password: string): Promise<{token: string; user: User}> {const response = await fetch('https://dummyjson.com/auth/login', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({username, password, expiresInMins: 30})}); if (!response.ok) throw new Error('Invalid username or password.'); const data = await response.json(); return {token: data.accessToken || data.token, user: {id: data.id, username: data.username, email: data.email, firstName: data.firstName, lastName: data.lastName, image: data.image}};}
-export async function register(values: {firstName: string; lastName: string; username: string; email: string; password: string}) {const response = await fetch('https://dummyjson.com/users/add', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(values)}); if (!response.ok) throw new Error('Registration could not be completed.'); return response.json();}
+import {User} from '../types';
+
+const DUMMY_JSON_BASE = 'https://dummyjson.com';
+
+export function coverUrl(
+  id?: number,
+  size: 'M' | 'L' = 'L',
+): string | undefined {
+  return id
+    ? `https://covers.openlibrary.org/b/id/${id}-${size}.jpg`
+    : undefined;
+}
+
+export async function login(
+  username: string,
+  password: string,
+): Promise<{token: string; user: User}> {
+  const response = await fetch(`${DUMMY_JSON_BASE}/auth/login`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      username: username.trim(),
+      password,
+      expiresInMins: 60,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error('Invalid username or password. Please try again.');
+  }
+
+  const data = await response.json();
+  return {
+    token: data.accessToken || data.token,
+    user: {
+      id: data.id,
+      username: data.username,
+      email: data.email,
+      firstName: data.firstName,
+      lastName: data.lastName,
+      image: data.image,
+    },
+  };
+}
+
+export async function fetchAuthenticatedUser(
+  token: string,
+): Promise<User | null> {
+  try {
+    const response = await fetch(`${DUMMY_JSON_BASE}/auth/me`, {
+      method: 'GET',
+      headers: {Authorization: `Bearer ${token}`},
+    });
+    if (!response.ok) {
+      return null;
+    }
+    const data = await response.json();
+    return {
+      id: data.id,
+      username: data.username,
+      email: data.email,
+      firstName: data.firstName,
+      lastName: data.lastName,
+      image: data.image,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function register(values: {
+  firstName: string;
+  lastName: string;
+  username: string;
+  email: string;
+  password: string;
+}): Promise<{id: number; username: string}> {
+  const response = await fetch(`${DUMMY_JSON_BASE}/users/add`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      firstName: values.firstName.trim(),
+      lastName: values.lastName.trim(),
+      username: values.username.trim(),
+      email: values.email.trim(),
+      password: values.password,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error('Registration could not be completed right now.');
+  }
+
+  return response.json();
+}
