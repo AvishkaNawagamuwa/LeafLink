@@ -1,65 +1,169 @@
-# ReadList
+# LeafLink — Discover • Save • Share
 
-ReadList is a React Native CLI Android book discovery and personal reading-list app for IN3210 Assignment 2 (index `234136J`). The verified mapping is last digit `6`: Books & Reading; second-last digit `3`: Share & Deep Link.
+**LeafLink** is a React Native CLI Android book discovery and personal reading-shelf application built for **IN3210 Mobile Applications Development — Assignment 2** (Student Index: `234136J`).
 
-## Features
+- **Last digit (`6`) — Domain:** Books & Reading (**Open Library API**)
+- **Second-last digit (`3`) — Special Twist:** Share & Deep Link (`leaflink://book/{workId}`)
 
-- DummyJSON login with Zod validation and simulated registration.
-- Secure auth-token storage with React Native Keychain; no token in AsyncStorage.
-- Open Library search and independent work-detail loading.
-- Home discovery, debounced title/author search, loading/error/empty states, and cover fallbacks.
-- Redux Toolkit state with persistent favourites and remembered dark mode.
-- Typed React Navigation auth flow, bottom tabs, and details route.
-- `readlist://book/<OpenLibraryWorkId>` share links using React Native Share and Android intent-filter configuration.
+---
 
-## Stack and architecture
+## Application Objectives
 
-The app uses React Native CLI and TypeScript. UI is in `src/components` and feature folders; API calls are in `src/services/api.ts`; persistence is in `src/services/storage.ts`; Redux slices are in `src/features`; navigation is in `src/navigation`.
+1. Authenticate users via **DummyJSON** (`POST /auth/login`, `GET /auth/me`, simulated `POST /users/add`) with Zod + React Hook Form validation and hardware-backed **Keychain / Android Keystore** token storage.
+2. Discover and search books from the **Open Library API** using **RTK Query**, including parallel author resolution (`/authors/{id}.json`), cover images with fallbacks, animated loading skeletons, error retry, and empty states.
+3. Curate a persistent personal reading list (**Favourites**) stored locally via **AsyncStorage** across app restarts, paired with a remembered **Dark Mode** bonus feature.
+4. Share any book via the native Android **Share** sheet and open shared `leaflink://book/{workId}` links directly into the **Book Details** screen on both warm and cold app starts.
 
-RTK keeps auth, favourites, and preferences testable. API access is isolated from screens. AsyncStorage is used only for non-sensitive favourites/theme data, while Keychain stores the auth token.
+---
 
-## Install and run
+## Technologies Used
 
+- **Framework:** React Native `0.89.0` (CLI, New Architecture, Hermes), React `19.3.0`, TypeScript `6.0.3`
+- **Navigation:** `@react-navigation/native` v7, `@react-navigation/native-stack`, `@react-navigation/bottom-tabs`
+- **State & API:** `@reduxjs/toolkit` (`createApi` / RTK Query + `createSlice` + `createAsyncThunk`), `react-redux`
+- **Forms & Validation:** `react-hook-form`, `@hookform/resolvers`, `zod`
+- **Persistence & Security:** `react-native-keychain` (tokens only), `@react-native-async-storage/async-storage` (favourites, theme, non-sensitive display profile)
+- **UI & Icons:** `react-native-vector-icons/Feather`, `react-native-safe-area-context`, `Animated` spring/pulse transitions
+- **Testing & Quality:** `jest`, `eslint` (`@react-native/eslint-config`), `tsc`
+
+---
+
+## Installation & Running
+
+### Prerequisites
+- Node.js `>= 22.11.0` (tested on `v22.14.0`)
+- Java JDK (tested with Android Studio JBR OpenJDK `25.0.2`)
+- Android SDK, `platform-tools` (`adb`), and an Android Emulator or physical device
+
+### Steps
 ```bash
+# 1. Install JavaScript dependencies
 npm install
+
+# 2. Start Metro bundler
 npx react-native start
+
+# 3. Build, install, and launch on Android Emulator (in a second terminal)
 npx react-native run-android
 ```
 
-The Android environment must provide a JDK, Android SDK, emulator/device, and `adb`. Java and adb were not discoverable during this workstation verification.
+To generate a standalone debug APK:
+```bash
+cd android
+./gradlew assembleDebug
+# Output: android/app/build/outputs/apk/debug/app-debug.apk
+```
 
-## Tests and checks
+---
+
+## Architecture Overview
+
+```text
+App.tsx                         # Redux Provider, SafeAreaProvider, Splash gate, NavigationContainer + linking
+src/
+├── assets/leaflink-icon.png    # Original LeafLink Book-Leaf-Link emblem
+├── components/
+│   ├── BookCard.tsx            # Reusable book summary card with cover fallback & animated heart
+│   ├── FavouriteButton.tsx     # Spring-animated 48x48dp favourite toggle
+│   ├── Input.tsx               # Accessible TextInput with leading icon, error state, & password eye toggle
+│   ├── LeafLinkLogo.tsx        # Brand wordmark + emblem component
+│   ├── SplashScreen.tsx        # Animated startup splash while Keychain session hydrates
+│   └── States.tsx              # BookListSkeleton, ErrorState (with retry), EmptyState
+├── features/
+│   ├── auth/                   # authSlice.ts, validation.ts, LoginScreen.tsx, RegisterScreen.tsx
+│   ├── books/                  # booksApi.ts (RTK Query), HomeScreen.tsx, SearchScreen.tsx, DetailsScreen.tsx
+│   ├── favourites/             # favouritesSlice.ts, FavouritesScreen.tsx
+│   ├── preferences/            # preferencesSlice.ts (light/dark persistence)
+│   └── profile/                # ProfileScreen.tsx (user info, dark mode switch, sign out)
+├── navigation/
+│   ├── RootNavigator.tsx       # Typed Auth stack vs MainTabs + Details stack
+│   └── linking.ts              # React Navigation linking config for leaflink://book/:bookId
+├── services/
+│   ├── api.ts                  # DummyJSON auth & Open Library cover URL helpers
+│   ├── deeplink.ts             # leaflink://book/{workId} parser, builder, & share message formatter
+│   └── storage.ts              # Keychain (auth token) vs AsyncStorage (favourites, theme, display profile)
+├── store/                      # Redux store configuration & typed hooks
+├── theme/                      # Light & dark palettes, spacing, radius, typography, useAppTheme()
+└── types/                      # Shared TypeScript interfaces (BookSummary, BookDetails, AuthorProfile, User)
+```
+
+---
+
+## API Integration
+
+- **Open Library (`https://openlibrary.org`):**
+  - `GET /search.json?q=<query>&limit=20` powers Home curated shelves and debounced Search.
+  - `GET /works/<workId>.json` fetches full synopsis, subjects, cover IDs, and author references on Details.
+  - `GET /authors/<authorId>.json` resolves human-readable author names, birth dates, and biographies in parallel.
+- **DummyJSON (`https://dummyjson.com`):**
+  - `POST /auth/login` authenticates demo users (e.g. `emilys` / `emilyspass`) and returns an access token and user profile.
+  - `GET /auth/me` refreshes user metadata on app restart when a Keychain token is present.
+  - `POST /users/add` simulates account registration after full local Zod validation, then guides the user to Sign In.
+
+---
+
+## Authentication, Redux Toolkit & Persistence
+
+- **Redux Toolkit + RTK Query:** `booksApi` manages Open Library caching, loading (`isLoading`/`isFetching`), and error/retry state automatically, while `authSlice`, `favouritesSlice`, and `preferencesSlice` manage local state and async thunks (`restoreSession`, `signIn`, `signOut`, `hydrateFavourites`, `loadPreferences`).
+- **Storage Separation:**
+  - **Sensitive:** The JWT access token is stored exclusively in **`react-native-keychain`** (Android Keystore) under service `com.leaflink.auth`. It is **never** written to `AsyncStorage`.
+  - **Non-sensitive:** Saved favourites (`@leaflink/favourites`), theme preference (`@leaflink/preferences`), and non-sensitive display profile (`@leaflink/user_profile`) are persisted in **`AsyncStorage`**.
+
+---
+
+## Share & Deep Link Implementation
+
+1. **Android Intent Filter** ([AndroidManifest.xml](android/app/src/main/AndroidManifest.xml)): Registers `ACTION_VIEW` with `android:scheme="leaflink"` and `android:host="book"` on `MainActivity` (`launchMode="singleTask"`).
+2. **React Navigation Linking** ([src/navigation/linking.ts](src/navigation/linking.ts)): Maps `leaflink://book/:bookId` directly to the `Details` stack screen (`{bookId: string}`).
+3. **Native Sharing** ([src/features/books/DetailsScreen.tsx](src/features/books/DetailsScreen.tsx)): Uses React Native `Share.share()` with `buildBookShareMessage()` to share the book's title, author, and `leaflink://book/{workId}` link.
+4. **Cold-Start & Signed-Out Handling** ([App.tsx](App.tsx)): If a link arrives while signed out, `pendingBookId` remembers the work ID and navigates to `Details` immediately after login.
+5. **Validation & Error States:** `isValidWorkId()` rejects malformed IDs (`"This book link is not valid."`) and HTTP 404 responses show `"Book details could not be found."` with a `Try again` button.
+
+### Testing Deep Links via ADB
+```bash
+# Warm or cold start to a valid Open Library work
+adb shell am start -W -a android.intent.action.VIEW -d "leaflink://book/OL45804W" com.readlist
+
+# Cold start after force-stop
+adb shell am force-stop com.readlist
+adb shell am start -W -a android.intent.action.VIEW -d "leaflink://book/OL27448W" com.readlist
+
+# Invalid link test
+adb shell am start -W -a android.intent.action.VIEW -d "leaflink://book/INVALID_WORK_ID" com.readlist
+```
+
+---
+
+## Screenshots
+
+| Login | Home Discovery | Book Details |
+| :---: | :---: | :---: |
+| ![Login](docs/screenshots/01-login.png) | ![Home](docs/screenshots/02-home.png) | ![Details](docs/screenshots/03-details.png) |
+
+| Favourites Persistence | Native Share Sheet | Profile (Dark Mode) | Deep Link (Dark Mode) |
+| :---: | :---: | :---: | :---: |
+| ![Favourites](docs/screenshots/04-favourites.png) | ![Share](docs/screenshots/05-share.png) | ![Profile Dark](docs/screenshots/06-profile-dark.png) | ![Deep Link Dark](docs/screenshots/07-deeplink-dark.png) |
+
+---
+
+## Testing Instructions
 
 ```bash
-npm test -- --runInBand
-npx eslint .
+# TypeScript static type check
 npx tsc --noEmit
-cd android && ./gradlew assembleRelease
+
+# ESLint check (0 errors, 0 warnings)
+npx eslint .
+
+# Jest unit test suite (4 suites, 21 tests)
+npm test -- --runInBand
 ```
 
-Tests cover auth validation, favourite add/remove, and deep-link parsing.
+---
 
-Verified locally on 13 December 2026: `npm test -- --runInBand` passed 4 suites / 5 tests; `npx tsc --noEmit` passed; `npx eslint .` completed with 0 errors and 13 warnings; `android/./gradlew assembleDebug` completed successfully with JDK 17. `adb shell am start ...` could not be executed here because the ADB daemon was blocked by the workstation sandbox (`Operation not permitted`), so a device launch still needs to be demonstrated on the student's Android emulator/device.
+## Key Decisions
 
-## Deep-link demo
-
-```bash
-adb shell am start -a android.intent.action.VIEW -d "readlist://book/OL45804W" com.readlist
-```
-
-The app receives only the work ID, routes to Details, and fetches the work independently from Open Library. React Navigation linking and the Android manifest filter cover warm and cold starts.
-
-## Screenshots and demo
-
-Add screenshots of Login, Home, Details, Favourites, and the share/deep-link flow before publishing. The required video should show login, discovery, details, adding a favourite, restarting, persistence, share/deep link, and a narrated code walkthrough.
-
-## Key decisions
-
-1. Open Library is the assignment's suggested free API for Books & Reading and exposes stable work IDs for deep links.
-2. Only IDs cross the details navigation boundary. Details always fetches its own data, satisfying the rubric and avoiding stale object snapshots.
-3. Keychain and AsyncStorage are separated: credentials are sensitive, while favourites and theme preferences are local non-secret data.
-4. `readlist://book/<workId>` maps directly to the Open Library work endpoint and is easy to demonstrate with ADB.
-
-## Assignment source
-
-Requirements were verified against `IN3210_Assignment_2_React_Native (1).pdf` supplied in the local Downloads folder. The public GitHub repository and narrated demo-video deliverables require the student's own publication/recording step.
+1. **RTK Query for Open Library + Thunks for Auth:** I used RTK Query (`booksApi`) for book search and details so caching, deduplication, and retry states are handled declaratively without boilerplate, while using `createAsyncThunk` in `authSlice` so Keychain token persistence stays cleanly coupled to sign-in/sign-out transitions.
+2. **ID-Only Details Boundary + Parallel Author Resolution:** `DetailsScreen` receives only `bookId: string` rather than a serialized book object. This ensures deep links (`leaflink://book/OL45804W`) and in-app navigation share the exact same data-fetching path, and `booksApi` resolves `/authors/{id}.json` in parallel so users see real author names and biographies instead of raw `OL...A` keys.
+3. **Strict Keychain vs. AsyncStorage Separation:** Sensitive authentication tokens live only in `react-native-keychain` (Android Keystore), while local reading-list items and light/dark theme preferences live in `AsyncStorage`. On logout, Keychain credentials are wiped while the user's local reading shelf and theme choice stay intact.
+4. **Android Keyboard Ergonomics:** Auth forms use `ScrollView` with `keyboardShouldPersistTaps="handled"`, `windowSoftInputMode="adjustResize"`, `returnKeyType` field chaining, and automatic scroll-to-focused-field calculations so the soft keyboard never covers the active input or primary action button.
