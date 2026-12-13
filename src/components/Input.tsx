@@ -8,6 +8,7 @@ import {
   TextInputProps,
   View,
 } from 'react-native';
+import type {TextInputInstance} from 'react-native';
 import Feather from 'react-native-vector-icons/Feather';
 import {radius, spacing, useAppTheme} from '../theme';
 
@@ -19,7 +20,7 @@ export type InputProps = TextInputProps & {
   onLayoutY?: (y: number) => void;
 };
 
-export const Input = forwardRef<TextInput, InputProps>(function Input(
+export const Input = forwardRef<TextInputInstance, InputProps>(function InputField(
   {
     label,
     error,
