@@ -56,6 +56,9 @@ yarn-error.log
 # Bundle artifact
 *.jsbundle
 
+# Deliverable archives
+*.zip
+
 # Ruby / CocoaPods
 **/Pods/
 /vendor/bundle/

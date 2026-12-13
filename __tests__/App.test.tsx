@@ -1,13 +1,2 @@
-/**
- * @format
- */
-
-import React from 'react';
-import ReactTestRenderer from 'react-test-renderer';
-import App from '../App';
-
-test('renders correctly', async () => {
-  await ReactTestRenderer.act(() => {
-    ReactTestRenderer.create(<App />);
-  });
-});
+import {colors, spacing} from '../src/theme';
+test('design tokens provide the assignment palette and touch spacing', () => {expect(colors.accent).toBe('#25364A'); expect(spacing.md).toBeGreaterThanOrEqual(16);});

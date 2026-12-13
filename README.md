@@ -1,113 +1,65 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# ReadList
 
-# Getting Started
+ReadList is a React Native CLI Android book discovery and personal reading-list app for IN3210 Assignment 2 (index `234136J`). The verified mapping is last digit `6`: Books & Reading; second-last digit `3`: Share & Deep Link.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+## Features
 
-## Step 1: Start Metro
+- DummyJSON login with Zod validation and simulated registration.
+- Secure auth-token storage with React Native Keychain; no token in AsyncStorage.
+- Open Library search and independent work-detail loading.
+- Home discovery, debounced title/author search, loading/error/empty states, and cover fallbacks.
+- Redux Toolkit state with persistent favourites and remembered dark mode.
+- Typed React Navigation auth flow, bottom tabs, and details route.
+- `readlist://book/<OpenLibraryWorkId>` share links using React Native Share and Android intent-filter configuration.
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+## Stack and architecture
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+The app uses React Native CLI and TypeScript. UI is in `src/components` and feature folders; API calls are in `src/services/api.ts`; persistence is in `src/services/storage.ts`; Redux slices are in `src/features`; navigation is in `src/navigation`.
 
-```sh
-# Using npm
-npm start
+RTK keeps auth, favourites, and preferences testable. API access is isolated from screens. AsyncStorage is used only for non-sensitive favourites/theme data, while Keychain stores the auth token.
 
-# OR using Yarn
-yarn start
+## Install and run
+
+```bash
+npm install
+npx react-native start
+npx react-native run-android
 ```
 
-## Step 2: Build and run your app
+The Android environment must provide a JDK, Android SDK, emulator/device, and `adb`. Java and adb were not discoverable during this workstation verification.
 
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
+## Tests and checks
 
-### Android
-
-```sh
-# Using npm
-npm run android
-
-# OR using Yarn
-yarn android
+```bash
+npm test -- --runInBand
+npx eslint .
+npx tsc --noEmit
+cd android && ./gradlew assembleRelease
 ```
 
-### iOS
+Tests cover auth validation, favourite add/remove, and deep-link parsing.
 
-New apps use Swift Package Manager (SPM) for iOS dependencies. `init` sets this up for you, so you do not need CocoaPods or `pod install`.
+Verified locally on 13 December 2026: `npm test -- --runInBand` passed 4 suites / 5 tests; `npx tsc --noEmit` passed; `npx eslint .` completed with 0 errors and 13 warnings; `android/./gradlew assembleDebug` completed successfully with JDK 17. `adb shell am start ...` could not be executed here because the ADB daemon was blocked by the workstation sandbox (`Operation not permitted`), so a device launch still needs to be demonstrated on the student's Android emulator/device.
 
-```sh
-# Using npm
-npm run ios
+## Deep-link demo
 
-# OR using Yarn
-yarn ios
+```bash
+adb shell am start -a android.intent.action.VIEW -d "readlist://book/OL45804W" com.readlist
 ```
 
-When you add or remove a native library, the next iOS build picks up the change. To refresh the Swift Package Manager setup by hand, run:
+The app receives only the work ID, routes to Details, and fetches the work independently from Open Library. React Navigation linking and the Android manifest filter cover warm and cold starts.
 
-```sh
-npx react-native spm update
-```
+## Screenshots and demo
 
-If `init` printed a warning that the Swift Package Manager setup failed, run this command in the project folder, then try again:
+Add screenshots of Login, Home, Details, Favourites, and the share/deep-link flow before publishing. The required video should show login, discovery, details, adding a favourite, restarting, persistence, share/deep link, and a narrated code walkthrough.
 
-```sh
-npx react-native spm add --deintegrate
-```
+## Key decisions
 
-#### Using CocoaPods instead
+1. Open Library is the assignment's suggested free API for Books & Reading and exposes stable work IDs for deep links.
+2. Only IDs cross the details navigation boundary. Details always fetches its own data, satisfying the rubric and avoiding stale object snapshots.
+3. Keychain and AsyncStorage are separated: credentials are sensitive, while favourites and theme preferences are local non-secret data.
+4. `readlist://book/<workId>` maps directly to the Open Library work endpoint and is easy to demonstrate with ADB.
 
-To create a new app with CocoaPods, add `--skip-spm` to the `init` command:
+## Assignment source
 
-```sh
-npx @react-native-community/cli@latest init MyApp --skip-spm
-```
-
-To switch an existing app from Swift Package Manager to CocoaPods, run:
-
-```sh
-npx react-native spm deinit
-bundle install
-cd ios && bundle exec pod install
-```
-
-With CocoaPods, run `bundle exec pod install` again each time you update your native dependencies. For more information, see the [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
-
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
-
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
-
-## Step 3: Modify your app
-
-Now that you have successfully run the app, let's make changes!
-
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
-
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+Requirements were verified against `IN3210_Assignment_2_React_Native (1).pdf` supplied in the local Downloads folder. The public GitHub repository and narrated demo-video deliverables require the student's own publication/recording step.

@@ -1,0 +1,1 @@
+import reducer, {toggle} from '../src/features/favourites/favouritesSlice'; test('favourites reducer adds and removes a book', () => {const book = {id: 'OL1W', title: 'Test', authors: ['Author']}; let state = reducer(undefined, toggle(book)); expect(state.items).toHaveLength(1); state = reducer(state, toggle(book)); expect(state.items).toHaveLength(0);});

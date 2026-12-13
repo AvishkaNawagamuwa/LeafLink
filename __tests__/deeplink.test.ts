@@ -1,0 +1,1 @@
+import {parseBookDeepLink} from '../src/services/deeplink'; test('deep link parser extracts Open Library work id', () => {expect(parseBookDeepLink('readlist://book/OL12345W')).toBe('OL12345W'); expect(parseBookDeepLink('https://example.com/book/OL12345W')).toBeNull();});
