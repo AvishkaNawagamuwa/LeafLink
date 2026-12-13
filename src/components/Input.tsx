@@ -79,6 +79,9 @@ export const Input = forwardRef<TextInputInstance, InputProps>(function InputFie
           placeholderTextColor={colors.muted}
           secureTextEntry={passwordMode ? !revealed : false}
           autoCorrect={passwordMode ? false : props.autoCorrect}
+          spellCheck={passwordMode ? false : props.spellCheck}
+          autoComplete={passwordMode ? 'off' : props.autoComplete}
+          multiline={false}
           onFocus={e => {
             setFocused(true);
             onFocus?.(e);

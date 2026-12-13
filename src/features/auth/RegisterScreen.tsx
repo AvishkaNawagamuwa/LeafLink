@@ -87,7 +87,8 @@ export default function RegisterScreen({
       style={[styles.safe, {backgroundColor: colors.background}]}>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 12}>
         <ScrollView
           ref={scrollRef}
           contentContainerStyle={styles.scrollContent}
@@ -125,8 +126,9 @@ export default function RegisterScreen({
               ]}>
               <Feather name="info" size={16} color={colors.gold} />
               <Text style={[styles.noticeText, {color: colors.textSecondary}]}>
-                Simulated registration via DummyJSON (`POST /users/add`). Full
-                form validation runs locally before submission.
+                Simulated registration via DummyJSON (POST /users/add). New
+                accounts are not persisted on DummyJSON; use a valid demo
+                account to sign in.
               </Text>
             </View>
           </Pressable>

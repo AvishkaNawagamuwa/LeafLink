@@ -32,17 +32,30 @@ const initialState: AuthState = {
 
 export const restoreSession = createAsyncThunk(
   'auth/restore',
-  async (): Promise<{token: string | null; user: User | null}> => {
+  async (): Promise<{
+    token: string | null;
+    user: User | null;
+    expired?: boolean;
+  }> => {
     const token = await getToken();
     if (!token) {
       return {token: null, user: null};
     }
-    const cachedUser = await getCachedUserProfile();
-    const freshUser = await fetchAuthenticatedUser(token);
-    if (freshUser) {
-      await saveCachedUserProfile(freshUser);
-      return {token, user: freshUser};
+
+    const sessionCheck = await fetchAuthenticatedUser(token);
+    if (sessionCheck.status === 'expired') {
+      await clearToken();
+      await clearCachedUserProfile();
+      return {token: null, user: null, expired: true};
     }
+
+    if (sessionCheck.status === 'valid') {
+      await saveCachedUserProfile(sessionCheck.user);
+      return {token, user: sessionCheck.user};
+    }
+
+    // Network is offline: fall back to cached non-sensitive display profile.
+    const cachedUser = await getCachedUserProfile();
     return {token, user: cachedUser};
   },
 );
@@ -76,8 +89,13 @@ const slice = createSlice({
         state.token = action.payload.token;
         state.user = action.payload.user;
         state.status = action.payload.token ? 'authenticated' : 'idle';
+        state.error = action.payload.expired
+          ? 'Your session has expired. Please sign in again.'
+          : undefined;
       })
       .addCase(restoreSession.rejected, state => {
+        state.token = null;
+        state.user = null;
         state.status = 'idle';
       })
       .addCase(signIn.pending, state => {

@@ -1,5 +1,6 @@
 import reducer, {
   clearAuthError,
+  restoreSession,
   signIn,
   signOut,
 } from '../src/features/auth/authSlice';
@@ -46,6 +47,28 @@ describe('auth reducer', () => {
     expect(state.error).toBe('Invalid username or password.');
     state = reducer(state, clearAuthError());
     expect(state.error).toBeUndefined();
+  });
+
+  test('handles expired and missing Keychain sessions gracefully', () => {
+    const expiredState = reducer(
+      undefined,
+      restoreSession.fulfilled(
+        {token: null, user: null, expired: true},
+        'req3',
+      ),
+    );
+    expect(expiredState.status).toBe('idle');
+    expect(expiredState.token).toBeNull();
+    expect(expiredState.error).toBe(
+      'Your session has expired. Please sign in again.',
+    );
+
+    const noTokenState = reducer(
+      undefined,
+      restoreSession.fulfilled({token: null, user: null}, 'req4'),
+    );
+    expect(noTokenState.status).toBe('idle');
+    expect(noTokenState.error).toBeUndefined();
   });
 });
 
